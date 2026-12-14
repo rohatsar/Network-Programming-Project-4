@@ -1,25 +1,34 @@
 import struct
 import zlib
 
-PROTOCOL_VERSION = 1 # Protokol sürümünü belirliyoruz.
-TYPE_DATA = 1 # Data paketinin türünü belirliyoruz.
-TYPE_ACK = 2 # ACK paketinin türünü belirliyoruz.
+PROTOCOL_VERSION = 1 
+TYPE_DATA = 1 
+TYPE_ACK = 2 
 
-MAX_PAYLOAD_SIZE = 512 # Maksimum veri boyutunu belirliyoruz.
-HEADER_FORMAT = "!BBHHIIHI" # Paket başlığının byte düzenini belirliyoruz.
-HEADER_SIZE = struct.calcsize(HEADER_FORMAT)  
+MAX_PAYLOAD_SIZE = 512 
+HEADER_FORMAT = "!BBHHIIHI" 
+# Header layout (big-endian, 20 bytes total):
+#   version   : uint8
+#   pkt_type  : uint8   (1=DATA, 2=ACK)
+#   src_id    : uint16
+#   dst_id    : uint16
+#   seq_num   : uint32
+#   ack_num   : uint32
+#   payload_len : uint16
+#   crc32     : uint32
+HEADER_SIZE = struct.calcsize(HEADER_FORMAT) 
 
 
-class PacketError(Exception): # Paket hataları için sınıf oluşturuyoruz.
+class PacketError(Exception): 
     pass
 
 
-class TransportPacket: # Paket bilgilerini tutacak sınıfı oluşturuyoruz.
+class TransportPacket: # Paket bilgilerini tutacak sınıfı oluşturdum.
     def __init__(self, version, pkt_type, src_id, dst_id, seq_num, ack_num, payload): # Paket bilgilerini alıyoruz.
         self.version = version # Protokol sürümünü kaydediyoruz.
         self.pkt_type = pkt_type
-        self.src_id = src_id # Gönderenin kimliğini kaydediyoruz.
-        self.dst_id = dst_id  # Alıcının kimliğini kaydediyoruz.
+        self.src_id = src_id 
+        self.dst_id = dst_id  
         self.seq_num = seq_num
         self.ack_num = ack_num
         self.payload = payload
@@ -53,7 +62,7 @@ def build_packet(pkt_type, src_id, dst_id, seq_num=0, ack_num=0, payload=b""): #
     return header + payload  # Başlık ve veriyi birleştirip döndürüyoruz.
 
 
-def parse_packet(raw_segment): # Gelen paketi çözümlemek için fonksiyon oluşturuyoruz.
+def parse_packet(raw_segment): # Gelen paketi çözümlemek için fonksiyon oluşturdum.
     if len(raw_segment) < HEADER_SIZE: # Paketin başlık boyutunu kontrol ediyoruz.
         raise PacketError("Segment 20 byte'tan kucuk")
 
