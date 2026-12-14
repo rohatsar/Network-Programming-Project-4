@@ -12,7 +12,7 @@ Files:
 - test.py: Test file which tests all layers simultaneously.
 
 Requirements:
-- Python 3.x (without any third party library)
+- Python 3.12.6 (without any third party library)
 - Administrative rights: For raw socket programming, it is required to run the terminal as Administrator in Windows and sudo in Linux/ macOS.
 
 Steps for Execution:
