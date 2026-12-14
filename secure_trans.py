@@ -2,12 +2,16 @@ import logging
 import queue
 import threading
 
-from packet_controller import ( # Paket işlemleri için gerekli olanları alıyoruz.
+from packet_controller import (
+     
+    # Paket işlemleri için gerekli olanları alıyoruz.
     PacketError,
     TYPE_ACK,
     TYPE_DATA,
     build_packet,
     parse_packet, # Gelen paketi çözümlemek için kullanıyoruz.
+
+
 )
 from raw_read import RawIPv4Carrier # Raw IPv4 bağlantısını kullanıyoruz.
 
@@ -19,6 +23,7 @@ class TransportSendError(Exception): # Hata sınıfımızı oluşturuyoruz.
 
 
 class ReliableTransport: # Taşıma katmanı sınıfımızı tanımlıyruz.
+    
     def __init__( # Sınıfın başlangıç ayarlarını yapıyoruz.
         self,
         local_ip,
@@ -28,7 +33,9 @@ class ReliableTransport: # Taşıma katmanı sınıfımızı tanımlıyruz.
         timeout=1.0,
         max_retries=5,
         fault_injector=None,
+    
     ):
+        
         self.local_ip = local_ip # Yerel IP adresini ayarlıyoruz.
         self.peer_ip = peer_ip # Karşı tarafın IP adresını kaydediyoruz.
         self.local_id = local_id # Yerel uç nokta ID değerini kaydediyoruz
@@ -52,19 +59,24 @@ class ReliableTransport: # Taşıma katmanı sınıfımızı tanımlıyruz.
         self.dinleme_thread = threading.Thread(target=self._dinle, daemon=True)
         self.dinleme_thread.start()
 
+    
     def send(self, payload): # Veri gönderme fonksiyonunu tanımlıyoruz.
         with self.send_lock: # Gönderim işlemini kilitliyoruz.
             seq = self.send_seq # Sıradaki gönderim sıra numarısnı alıyoruz.
-            paket = build_packet( # Gönderilecek paketi oluşturuyoruz.
+            paket = build_packet(
+                
+                 # Gönderilecek paketi oluşturuyoruz.
                 pkt_type=TYPE_DATA,
                 src_id=self.local_id, # Kaynak ID'sini belirliyoruz.
                 dst_id=self.peer_id, # Hedef ID değerini belirliyoruz.
                 seq_num=seq,
                 ack_num=0,
                 payload=payload,
+            
             )
 
             self.beklenen_ack = seq #Beklenen ACK numarasını kaydediyoruz.
+            
             for deneme in range(1, self.max_retries + 1): # # Belirlenen sayıda gönderim denemesi yapıyoruz.
                 self.ack_geldi.clear()
 
@@ -85,12 +97,14 @@ class ReliableTransport: # Taşıma katmanı sınıfımızı tanımlıyruz.
             log.error("Gonderim basarisiz: seq=%d icin %d denemede ACK gelmedi", seq, self.max_retries) # Gönderim hatasını kaydediyoruz.
             raise TransportSendError(f"seq={seq} gonderilemedi (retry limiti doldu)") #Gönderim başarısız olduğunda hata oluşturuyoruz.
 
+    
     def receive(self, timeout=None):  # Gelen verileri almak için fonksiyonu tanımlıyoruz.
         try:
             return self.gelen_kuyruk.get(timeout=timeout)  # Kuyruktan gelen veriyi alıyoruz.
         except queue.Empty: # Kuyruk boşşa hatayı yakalıyoruz.
             return None
 
+   
     def _ack_yolla(self, ack_no):  # ACK gönderme fonksiyonunu tanımlıyoruz.
         ack_pkt = build_packet(  # ACK paketini oluşturuyoruz.
             pkt_type=TYPE_ACK,
@@ -103,8 +117,10 @@ class ReliableTransport: # Taşıma katmanı sınıfımızı tanımlıyruz.
         log.info("ACK gonderildi (ack=%d)", ack_no)
         self.carrier.send_segment(self.peer_ip, ack_pkt, pkt_type_name="ACK", seq_or_ack=ack_no)
 
+    
     def _dinle(self):  # Gelen paketleri dinleyen fonksiyonu tanımlıyoruz.
         while self.aktif:  # Program aktif olduğu sürece dinlemeye devam ediyoruz.
+            
             veri = self.carrier.recv_segment()  # Gelen paketi alıyoruz.
             if not veri:  # Veri gelmiş mi? gelmemiş mi? diye kontrol ediyoruz.
                 continue
@@ -116,7 +132,7 @@ class ReliableTransport: # Taşıma katmanı sınıfımızı tanımlıyruz.
             try:
                 pkt = parse_packet(segment)  # Gelen paketi çözümlüyoruz.
             except PacketError as e:
-                log.warning("Hatali paket atildi: %s", e)
+                log.warning("Hatali paket atildi:%s",e)
                 continue
 
            
@@ -131,19 +147,22 @@ class ReliableTransport: # Taşıma katmanı sınıfımızı tanımlıyruz.
 
             elif pkt.pkt_type == TYPE_DATA:  # Gelen paketin Data mı? değil mi diye kontrol ediyoruz.
                 if pkt.seq_num == self.expected_seq: # Paket sıra numarasını kontrol ediyoruz.
-                    log.info("DATA alindi (seq=%d)", pkt.seq_num)
+                    log.info("DATA alindi (seq=%d)",pkt.seq_num)
                     self.expected_seq += 1
                     self.gelen_kuyruk.put(pkt.payload)  # Gelen veriyi kuyruğa ekliyoruz.
                     self._ack_yolla(pkt.seq_num) # Gelen paketin ACK yanıtını gönderiyoruz.
                     
-                elif pkt.seq_num < self.expected_seq:  # Paketin daha önce gelip gelmediğini kontrol ediyoruz.
+                elif pkt.seq_num < self.expected_seq:  # Paketin daha önce gelip gelmediğini kontrol ediyoruz
+
                     log.warning("Duplikat DATA (seq=%d), tekrar ACK yollaniyor", pkt.seq_num) # Tekrarlanan paket bilgisini kaydediyoruz.
+
                     self._ack_yolla(pkt.seq_num)
                 else:
                     log.warning("Sira disi DATA atildi (gelen=%d, beklenen=%d)", pkt.seq_num, self.expected_seq) # Sıra dışı paket bilgisini kaydediyoruz.
 
     def close(self):  # Bağlantıyı kapatma fonksiyonunu tanımlıyoruz.
         self.aktif = False # Dinleme işlemini durduruyoruz.
+        
         if self.dinleme_thread.is_alive(): # Thread'in çalışıp çalışmadığını kontrol ediyoruz.
             self.dinleme_thread.join(timeout=1.0) # Thread'in kapanmasını bekliyoruz.
         self.carrier.close()
